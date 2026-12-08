@@ -79,7 +79,7 @@ details.nums summary{cursor:pointer;font-weight:600;min-height:36px;display:flex
 </div>
 <div class="actions">
 <button class="primary" id="gen">Generate numbers</button>
-<label class="inline"><input type="checkbox" id="overwrite"> Also replace numbers I typed</label>
+<label class="inline"><input type="checkbox" id="overwrite"> Replace</label>
 <label class="inline">Show
 <select id="view" aria-label="Which scenarios the charts show"></select></label>
 <button id="copyall">Copy all charts as image</button>
@@ -364,8 +364,8 @@ function charts(){
   const openSet=new Set([...document.querySelectorAll('details.nums[open]')].map(d=>d.dataset.k));
   $('charts').innerHTML=state.kpis.length?state.kpis.map(k=>`<div class="kcard" data-k="${k.id}">
 <div class="chartbox"><svg id="c-${k.id}" role="img"></svg></div>
-<div class="actions"><button data-a="copyone">Copy chart as image</button><button data-a="genkpi">Generate numbers for this KPI</button></div>
-<details class="nums" data-k="${k.id}"${openSet.has(k.id)?' open':''}><summary>Numbers for ${esc(k.name||'this KPI')} (type your own here)</summary>${grid(k)}</details></div>`).join(''):'<p class="hint"></p>';
+<div class="actions"><button data-a="copyone">Copy chart as image</button><button data-a="genkpi">Generate</button></div>
+<details class="nums" data-k="${k.id}"${openSet.has(k.id)?' open':''}><summary>Manual</summary>${grid(k)}</details></div>`).join(''):'<p class="hint"></p>';
   drawAll();
 }
 function all(){srows();krows();$('periods').value=state.periods;$('plabel').value=state.plabel;charts()}
@@ -410,8 +410,8 @@ $('reset').addEventListener('click',()=>{
   b.dataset.armed='1';b.textContent='Click again to clear';setTimeout(()=>{delete b.dataset.armed;b.textContent='Clear all'},3000);
 });
 $('gen').addEventListener('click',()=>{
-  if(!state.kpis.length||!state.scen.length){msg('Add at least one KPI and one scenario first');return}
-  const c=genAll($('overwrite').checked);charts();msg(c?`Generated ${c} set${c===1?'':'s'} of numbers`:'Nothing to generate: every set was typed in. Tick “Also replace numbers I typed”.');
+  if(!state.kpis.length||!state.scen.length){msg('A');return}
+  const c=genAll($('overwrite').checked);charts();msg(c?``:'');
 });
 $('view').addEventListener('change',e=>{state.view=e.target.value;drawAll()});
 $('periods').addEventListener('change',e=>{state.periods=Math.max(2,Math.min(60,Math.round(numOr(e.target.value,12))));e.target.value=state.periods;
@@ -433,7 +433,7 @@ $('charts').addEventListener('click',async e=>{
   const card=e.target.closest('.kcard'),k=state.kpis.find(x=>x.id===card.dataset.k);
   if(a==='copyone'){await copySvgs([$('c-'+k.id)],'Chart copied. Paste it into a slide or document.');return}
   if(a==='genkpi'){const force=$('overwrite').checked;let c=0;for(const s of state.scen){const d=series(k,s);if(d.typed&&!force)continue;d.v=generate(k,s);d.typed=false;c++}
-    charts();msg(c?`Generated numbers for ${k.name||'this KPI'}`:'Every scenario here was typed in. Tick “Also replace numbers I typed”, or use Generate on one row.');return}
+    charts();msg(c?`Generated numbers for ${k.name||'this KPI'}`:'Replace Manual');return}
   const s=state.scen.find(x=>x.id===e.target.closest('tr').dataset.s),d=series(k,s);
   if(a==='genrow'){d.v=generate(k,s);d.typed=false}
   if(a==='clearrow'){d.v=[];d.typed=false}
