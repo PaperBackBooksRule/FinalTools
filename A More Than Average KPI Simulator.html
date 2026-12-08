@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A More Than Average KPI Simulator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* Same theme as the Gantt chart and block diagram editors: grey ground, light sheet, navy ink, blue accent, teal status.
+   Works offline: fonts fall back to Arial, nothing else is loaded. Nothing is saved: the page opens blank every time. */
+:root{color-scheme:light dark;--bg:light-dark(#424242,#0B1F2C);--card:light-dark(#FBFCFA,#12303F);--ink:light-dark(#0E2A3B,#EAF2EF);--body:light-dark(#41525E,#BFD8D5);--line:light-dark(#D5E2DF,#24506A);--coral:#61a1f5;--teal:#1F8A86;--onbg:light-dark(#E3EAE8,#BFD8D5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1320px;margin:0 auto}
+h1{font:700 clamp(28px,4vw,40px)/1.05 'Space Grotesk',Arial,sans-serif;margin:0 0 6px;text-wrap:balance;color:var(--onbg)}
+h2{font:700 20px/1.2 'Space Grotesk',Arial,sans-serif;margin:26px 0 8px;color:var(--onbg)}
+.sub{color:var(--onbg);margin:0 0 18px}
+.chartbox{background:#F4F8F6;border:1px solid var(--line);border-radius:14px;padding:0;overflow-x:auto}
+.chartbox svg{display:block;width:100%;min-width:900px;height:auto}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0;align-items:center}
+button{font:600 15px Inter,Arial,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.primary{background:var(--coral);color:#0E2A3B;border-color:var(--coral)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+#msg{align-self:center;color:#7FD3CF;font-weight:600;min-height:1.5em}
+.pastebox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:16px}.pastebox label{display:block;font-size:14px;color:var(--body);margin-bottom:6px}
+textarea{font:15px/1.5 Inter,Arial,sans-serif;width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:#fff;color:#0E2A3B;resize:vertical}
+textarea:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+input,select{font:16px Inter,Arial,sans-serif;min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+input:disabled{opacity:.45;cursor:not-allowed}
+.inline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--onbg);font-size:14px}
+.inline input,.inline select{width:auto}
+.inline input[type=number]{width:90px}
+.inline input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--coral)}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{text-align:left;font:600 13px Inter,Arial,sans-serif;color:var(--body);padding:8px 5px;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:5px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n{width:96px}td.n input{text-align:right;min-width:88px}
+.setup{min-width:1180px}
+td.s{width:150px}
+td.ctl{white-space:nowrap;width:1%}
+td.ctl button{min-width:44px;padding:0 10px}
+.sw{display:inline-block;width:16px;height:16px;border-radius:4px;border:1px solid #0E2A3B55;vertical-align:-3px;margin-right:6px}
+.colsel{display:flex;align-items:center}
+.empty{color:var(--body);font-size:14px;padding:10px 6px}
+.hint{color:var(--onbg);font-size:14px;margin:6px 0 0}
+.kcard{margin:0 0 22px}
+.kcard .actions{margin:8px 0}
+details.nums{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
+details.nums summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;align-items:center;color:var(--ink)}
+.grid{overflow-x:auto}
+.grid table{width:auto}
+.grid th,.grid td{padding:3px}
+.grid td input{width:78px;min-height:36px;padding:4px 6px;text-align:right;font-size:15px}
+.grid td.rl{white-space:nowrap;font-weight:600;padding-right:10px}
+.grid td.rl small{display:block;font-weight:400;color:var(--body);font-size:12px}
+.grid td.ctl button{min-height:36px;font-size:14px}
+@media(max-width:760px){.setup thead{display:none}.setup tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.setup td{border:0;padding:0;width:auto!important}.setup td.name,.setup td.ctl,.setup td.notes{grid-column:1/-1}.setup td::before{content:attr(data-l);display:block;font-size:13px;color:var(--body)}}
+</style>
+</head>
+<body>
+<main class="band">
+<h1>A More Than Average KPI Simulator</h1>
+<p class="sub">AND BOOM... KPIs FOR ALL</p>
+
+<div class="actions">
+<button class="primary" id="addkpi">Add KPI</button>
+<button id="addscen">Add scenario</button>
+<label class="inline">Scenario set
+<select id="preset" aria-label="Add a ready-made scenario set">
+<option value="">Add a set…</option>
+<option value="target">On target / Off target</option>
+<option value="rush">Normal / Rush</option>
+<option value="bew">Best / Expected / Worst</option>
+<option value="drift">Steady / Slow decline</option>
+</select></label>
+<button id="reset">Clear all</button>
+</div>
+<div class="actions">
+<button class="primary" id="gen">Generate numbers</button>
+<label class="inline"><input type="checkbox" id="overwrite"> Also replace numbers I typed</label>
+<label class="inline">Show
+<select id="view" aria-label="Which scenarios the charts show"></select></label>
+<button id="copyall">Copy all charts as image</button>
+<button id="copytext">Copy KPI list</button>
+<button id="pastetoggle" aria-expanded="false" aria-controls="pastebox">Paste KPI list</button>
+<span id="msg" role="status"></span>
+</div>
+<div id="pastebox" class="pastebox" hidden>
+<label for="pastetext">Paste a list made with “Copy KPI list”. Nothing is saved when you close this page, so keep a copy of your list somewhere safe.</label>
+<textarea id="pastetext" rows="9" placeholder="Periods | 12 | Week&#10;Scenarios (name | performance % | variability % | trend % | colour)&#10;KPIs (name | unit | goal | target | upper | watch % | decimals | chart | colour | notes)&#10;Data (KPI | scenario | typed | values)"></textarea>
+<div class="actions"><button class="primary" id="pasteload">Load list</button><button id="pastecancel">Cancel</button></div>
+</div>
+
+<h2>Time periods</h2>
+<div class="inline">
+<label class="inline">How many <input id="periods" type="number" min="2" max="60" step="1" value="12"></label>
+<label class="inline">Called <input id="plabel" value="Week" style="width:140px"></label>
+</div>
+
+<h2>Scenarios</h2>
+<div class="sheet"><table class="setup">
+<thead><tr><th>Scenario name</th><th title="How far from target, in % of target. + is better, − is worse.">Performance %</th><th title="How much the numbers jump around, in % of target.">Variability %</th><th title="Change from the first period to the last, in % of target. + gets better.">Trend %</th><th>Colour</th><th></th></tr></thead>
+<tbody id="srows"></tbody>
+</table></div>
+<p class="hint"></p>
+
+<h2>KPIs</h2>
+<div class="sheet"><table class="setup">
+<thead><tr><th>KPI name</th><th>Unit</th><th>Goal</th><th>Target</th><th>Upper</th><th title="How close to the target still counts as a watch, not a miss, in % of target.">Watch %</th><th>Decimals</th><th>Chart</th><th>Colour</th><th>Notes (shown beside the chart)</th><th></th></tr></thead>
+<tbody id="krows"></tbody>
+</table></div>
+<p class="hint"></p>
+
+<h2>Scorecard</h2>
+<div class="chartbox"><svg id="score" role="img" aria-label="Scorecard"></svg></div>
+<div class="actions"><button id="copyscore">Copy scorecard as image</button></div>
+
+<h2>KPI charts</h2>
+<div id="charts"></div>
+</main>
+<script>
+{
+const KEY='kpi-sim-v1';
+try{localStorage.removeItem(KEY)}catch(e){}
+const PALETTE=[['white','White','#FFFFFF'],['grey','Light grey','#D5E2DF'],['slate','Slate','#8A9BA3'],['navy','Navy','#0E2A3B'],
+['skyblue','Sky blue','#BFDBFE'],['blue','Blue','#61a1f5'],['royal','Royal blue','#2F5FD0'],['purple','Purple','#8B6FD6'],
+['mint','Mint','#A7E3D5'],['teal','Teal','#1F8A86'],['green','Green','#3FA34D'],['lime','Lime','#C5E17A'],
+['yellow','Yellow','#F7D154'],['orange','Orange','#F59E42'],['coral','Coral','#F2785C'],['red','Red','#D64545']];
+const HEX=Object.fromEntries(PALETTE.map(([k,,f])=>[k,f]));
+const CYCLE=['blue','coral','teal','purple','orange','green','navy','red','royal','slate'];
+const ST={ok:{label:'On target',fill:'#3FA34D',tint:'#CDEBD2'},watch:{label:'Watch',fill:'#E0A21B',tint:'#FBE7A6'},bad:{label:'Off target',fill:'#D64545',tint:'#F6C3C3'}};
+const GOALS=[['min','At least'],['max','At most'],['range','Between']];
+const FONT='Inter, Arial, sans-serif';
+const BLANK=()=>({periods:12,plabel:'Week',view:'all',scen:[],kpis:[],data:{}});
+let state=BLANK(),nextId=1;
+const uid=()=>'i'+(nextId++);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const numOr=(v,d)=>{const n=parseFloat(String(v).replace(/,/g,''));return Number.isFinite(n)?n:d};
+const clean=s=>String(s??'').replace(/\|/g,'/').replace(/[\r\n]+/g,' ').trim();
+const msg=t=>{$('msg').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('msg').textContent='',2800)};
+const key=(k,s)=>k.id+'|'+s.id;
+const series=(k,s)=>{const kk=key(k,s);return state.data[kk]||(state.data[kk]={v:[],typed:false})};
+
+/* ---------- formatting and status ---------- */
+const PREFIX=/^[$€£¥]$/;
+function fmt(v,k){
+  if(v==null||!Number.isFinite(v))return '–';
+  const n=v.toLocaleString('en-US',{minimumFractionDigits:k.dec,maximumFractionDigits:k.dec});
+  const u=k.unit.trim();
+  if(!u)return n;
+  if(PREFIX.test(u))return u+n;
+  return u.startsWith('%')?n+u:n+' '+u;
+}
+function fmtShort(v,k){const u=k.unit.trim();if(PREFIX.test(u)||u==='%')return fmt(v,k);return fmt(v,{...k,unit:''})}
+const tol=k=>Math.abs(k.goal==='range'?(k.target+k.high)/2:k.target)*k.warn/100;
+function status(x,k){
+  if(x==null)return null;
+  const t=tol(k);
+  if(k.goal==='min')return x>=k.target?'ok':x>=k.target-t?'watch':'bad';
+  if(k.goal==='max')return x<=k.target?'ok':x<=k.target+t?'watch':'bad';
+  const lo=Math.min(k.target,k.high),hi=Math.max(k.target,k.high);
+  return x>=lo&&x<=hi?'ok':x>=lo-t&&x<=hi+t?'watch':'bad';
+}
+function targetText(k){
+  if(k.goal==='range'){const u=k.unit.trim(),suf=u&&u!=='%'&&!PREFIX.test(u)?' '+u:'';return 'Between '+fmtShort(Math.min(k.target,k.high),k)+' and '+fmtShort(Math.max(k.target,k.high),k)+suf}
+  return (k.goal==='min'?'At least ':'At most ')+fmt(k.target,k);
+}
+function watchText(k){
+  const t=tol(k);if(!(t>0))return 'No watch zone';
+  if(k.goal==='min')return 'Watch: '+fmt(k.target-t,k)+' to '+fmt(k.target,k);
+  if(k.goal==='max')return 'Watch: '+fmt(k.target,k)+' to '+fmt(k.target+t,k);
+  return 'Watch: within '+fmt(t,k)+' outside the band';
+}
+function stats(k,s){
+  const v=series(k,s).v.slice(0,state.periods).filter(x=>x!=null&&Number.isFinite(x));
+  if(!v.length)return null;
+  const avg=v.reduce((a,b)=>a+b,0)/v.length;
+  return {n:v.length,latest:v[v.length-1],avg,min:Math.min(...v),max:Math.max(...v),hit:v.filter(x=>status(x,k)==='ok').length};
+}
+
+/* ---------- number generation ---------- */
+function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function generate(k,s){
+  const n=state.periods,out=[];
+  const mid=k.goal==='range'?(k.target+k.high)/2:k.target,ref=Math.abs(mid)||1;
+  const isPct=k.unit.trim().startsWith('%');
+  for(let i=0;i<n;i++){
+    const frac=n>1?i/(n-1):0,shift=(s.perf+s.trend*frac)/100;
+    let base;
+    if(k.goal==='min')base=k.target+shift*ref;
+    else if(k.goal==='max')base=k.target-shift*ref;
+    else base=mid+Math.max(0,-shift)*ref;
+    let x=base+gauss()*ref*Math.abs(s.vol)/100;
+    if(isPct)x=Math.min(100,Math.max(0,x));else if(mid>=0)x=Math.max(0,x);
+    out.push(+x.toFixed(k.dec));
+  }
+  return out;
+}
+function genAll(force){
+  let c=0;
+  for(const k of state.kpis)for(const s of state.scen){const d=series(k,s);if(d.typed&&!force)continue;d.v=generate(k,s);d.typed=false;c++}
+  return c;
+}
+
+/* ---------- charts ---------- */
+function niceScale(lo,hi){
+  if(!(hi>lo)){const p=Math.abs(lo)*0.1||1;lo-=p;hi+=p}
+  const raw=(hi-lo)/5,mag=10**Math.floor(Math.log10(raw));
+  const step=[1,2,2.5,5,10].map(m=>m*mag).find(x=>x>=raw*0.999);
+  const a=Math.floor(lo/step)*step,b=Math.ceil(hi/step)*step,ticks=[];
+  for(let t=a;t<=b+step/2;t+=step)ticks.push(+t.toFixed(10));
+  const dp=Math.max(0,Math.min(4,-Math.floor(Math.log10(step))+(String(+step.toPrecision(3)).includes('.5')||String(+step.toPrecision(3)).includes('.25')?1:0)));
+  return {a,b,ticks,dp};
+}
+function wrap(text,max,lines){
+  const words=String(text).split(/\s+/).filter(Boolean),out=[];let cur='';
+  for(const w of words){if((cur+' '+w).trim().length>max){if(cur)out.push(cur);cur=w}else cur=(cur+' '+w).trim()}
+  if(cur)out.push(cur);
+  if(out.length>lines){out.length=lines;out[lines-1]=out[lines-1].replace(/.{0,2}$/,'')+'…'}
+  return out;
+}
+const trunc=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
+const visScen=()=>state.view==='all'?state.scen:state.scen.filter(s=>s.id===state.view);
+
+function drawKpi(k){
+  const svg=$('c-'+k.id);if(!svg)return;
+  const W=1664,PX=1160,PL=96,PR=PX-46,PT=78,n=state.periods,S=visScen();
+  const notes=k.notes?wrap(k.notes,46,4):[];
+  const panelH=40+30+26+notes.length*24+(notes.length?14:0)+40+S.length*40+24;
+  const H=Math.max(340,panelH),PB=H-54,plotH=PB-PT,plotW=PR-PL;
+  const o=[];
+  o.push(`<rect width="${W}" height="${H}" fill="#F4F8F6"/><rect width="10" height="${H}" fill="${HEX[k.colour]}"/><g font-family="${FONT}">`);
+  o.push(`<text x="34" y="46" font-size="28" font-weight="700" fill="#0E2A3B">${esc(k.name||'Untitled KPI')}</text>`);
+  // range
+  const vals=[];for(const s of S)for(const x of series(k,s).v.slice(0,n))if(x!=null&&Number.isFinite(x))vals.push(x);
+  const t=tol(k),refs=k.goal==='range'?[k.target,k.high]:[k.target,k.goal==='min'?k.target-t:k.target+t];
+  const sc=niceScale(Math.min(...vals,...refs),Math.max(...vals,...refs));
+  const Y=v=>PB-(v-sc.a)/(sc.b-sc.a)*plotH,step=plotW/n,X=i=>PL+step*(i+0.5);
+  // zones
+  if(k.goal==='range'){const y1=Y(Math.max(k.target,k.high)),y2=Y(Math.min(k.target,k.high));o.push(`<rect x="${PL}" y="${y1}" width="${plotW}" height="${y2-y1}" fill="#3FA34D" fill-opacity=".13"/>`)}
+  else if(t>0){const y1=Y(k.target),y2=Y(k.goal==='min'?k.target-t:k.target+t);o.push(`<rect x="${PL}" y="${Math.min(y1,y2)}" width="${plotW}" height="${Math.abs(y2-y1)}" fill="#F7D154" fill-opacity=".28"/>`)}
+  // grid and y labels
+  for(const tk of sc.ticks){const y=Y(tk);o.push(`<line x1="${PL}" y1="${y}" x2="${PR}" y2="${y}" stroke="#D5E2DF" stroke-width="1.5"/><text x="${PL-12}" y="${y+6}" text-anchor="end" font-size="17" fill="#41525E">${tk.toLocaleString('en-US',{minimumFractionDigits:sc.dp,maximumFractionDigits:sc.dp})}</text>`)}
+  // x labels
+  const every=Math.max(1,Math.ceil(n/24));
+  for(let i=0;i<n;i++)if(i%every===0||i===n-1)o.push(`<text x="${X(i)}" y="${PB+26}" text-anchor="middle" font-size="16" fill="#41525E">${i+1}</text>`);
+  o.push(`<text x="${PR}" y="${PB+48}" text-anchor="end" font-size="16" fill="#41525E">${esc(state.plabel||'Period')}</text>`);
+  o.push(`<text x="${PL-12}" y="${PT-14}" text-anchor="end" font-size="16" fill="#41525E">${esc(k.unit)}</text>`);
+  o.push(`<line x1="${PL}" y1="${PB}" x2="${PR}" y2="${PB}" stroke="#41525E" stroke-width="1.5"/>`);
+  // data
+  if(!vals.length){
+    o.push(`<text x="${(PL+PR)/2}" y="${PT+plotH/2}" text-anchor="middle" font-size="22" fill="#41525E">${S.length?'No numbers yet. Type them in below, or press Generate numbers.':'Add a scenario to start.'}</text>`);
+  }else if(k.chart==='bar'){
+    const gw=step*0.74,bw=gw/S.length,zero=Y(Math.max(sc.a,Math.min(sc.b,0)));
+    S.forEach((s,j)=>{series(k,s).v.slice(0,n).forEach((x,i)=>{if(x==null)return;const y=Y(x),bx=X(i)-gw/2+j*bw;
+      o.push(`<rect x="${bx+1}" y="${Math.min(y,zero)}" width="${Math.max(1,bw-2)}" height="${Math.max(1,Math.abs(zero-y))}" fill="${HEX[s.colour]}" stroke="${status(x,k)==='bad'?'#D64545':'none'}" stroke-width="2.5"/>`)})});
+  }else{
+    S.forEach(s=>{const v=series(k,s).v.slice(0,n),c=HEX[s.colour];let d='',pen=false;
+      v.forEach((x,i)=>{if(x==null||!Number.isFinite(x)){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(x).toFixed(1);pen=true});
+      o.push(`<path d="${d}" fill="none" stroke="${c}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>`);
+      v.forEach((x,i)=>{if(x==null||!Number.isFinite(x))return;const bad=status(x,k)==='bad';
+        o.push(`<circle cx="${X(i)}" cy="${Y(x)}" r="${bad?7:5}" fill="${bad?'#FFFFFF':c}" stroke="${bad?'#D64545':c}" stroke-width="${bad?3:1}"/>`)})});
+  }
+  // target lines on top
+  const tl=(v,lab)=>{const y=Y(v);o.push(`<line x1="${PL}" y1="${y}" x2="${PR}" y2="${y}" stroke="#0E2A3B" stroke-width="2.5" stroke-dasharray="10 7"/><text x="${PR}" y="${y-8}" text-anchor="end" font-size="16" font-weight="600" fill="#0E2A3B" stroke="#F4F8F6" stroke-width="5" stroke-linejoin="round" paint-order="stroke">${esc(lab)}</text>`)};
+  if(k.goal==='range'){tl(Math.max(k.target,k.high),'Upper '+fmt(Math.max(k.target,k.high),k));tl(Math.min(k.target,k.high),'Lower '+fmt(Math.min(k.target,k.high),k))}
+  else tl(k.target,'Target '+fmt(k.target,k));
+  // right panel
+  o.push(`<rect x="${PX}" y="0" width="${W-PX}" height="${H}" fill="#E8EFED"/><line x1="${PX}" y1="0" x2="${PX}" y2="${H}" stroke="#D5E2DF" stroke-width="2"/>`);
+  const px=PX+26;let y=40;
+  o.push(`<text x="${px}" y="${y}" font-size="15" fill="#41525E" letter-spacing="1">TARGET</text>`);y+=30;
+  {const tt=targetText(k);o.push(`<text x="${px}" y="${y}" font-size="${tt.length>32?19:23}" font-weight="700" fill="#0E2A3B">${esc(trunc(tt,44))}</text>`)};y+=26;
+  o.push(`<text x="${px}" y="${y}" font-size="16" fill="#41525E">${esc(watchText(k))}</text>`);
+  if(notes.length){y+=10;for(const ln of notes){y+=24;o.push(`<text x="${px}" y="${y}" font-size="17" fill="#0E2A3B">${esc(ln)}</text>`)}}
+  y+=40;
+  const cx=[px,px+170,px+262,px+354];
+  o.push(`<text x="${cx[0]}" y="${y}" font-size="14" fill="#41525E" letter-spacing=".5">SCENARIO</text><text x="${cx[1]+70}" y="${y}" text-anchor="end" font-size="14" fill="#41525E">LATEST</text><text x="${cx[2]+70}" y="${y}" text-anchor="end" font-size="14" fill="#41525E">AVERAGE</text><text x="${cx[3]+60}" y="${y}" text-anchor="end" font-size="14" fill="#41525E">HIT</text>`);
+  y+=8;o.push(`<line x1="${px}" y1="${y}" x2="${W-24}" y2="${y}" stroke="#41525E" stroke-width="1.5"/>`);
+  for(const s of S){
+    y+=34;const st=stats(k,s),la=st&&status(st.latest,k),av=st&&status(st.avg,k);
+    o.push(`<rect x="${cx[0]}" y="${y-15}" width="14" height="14" rx="3" fill="${HEX[s.colour]}" stroke="#0E2A3B" stroke-opacity=".3"/><text x="${cx[0]+22}" y="${y}" font-size="17" font-weight="600" fill="#0E2A3B">${esc(trunc(s.name||'Scenario',13))}</text>`);
+    if(!st){o.push(`<text x="${cx[1]+70}" y="${y}" text-anchor="end" font-size="17" fill="#41525E">no data</text>`);continue}
+    o.push(`<text x="${cx[1]+70}" y="${y}" text-anchor="end" font-size="17" font-weight="700" fill="${la==='ok'?'#2B7A37':la==='watch'?'#9A6A00':'#B83232'}">${esc(fmtShort(st.latest,k))}</text>`);
+    o.push(`<text x="${cx[2]+70}" y="${y}" text-anchor="end" font-size="17" fill="#0E2A3B">${esc(fmtShort(st.avg,k))}</text>`);
+    o.push(`<text x="${cx[3]+60}" y="${y}" text-anchor="end" font-size="17" fill="#0E2A3B">${st.hit}/${st.n}</text>`);
+    o.push(`<circle cx="${W-36}" cy="${y-6}" r="8" fill="${ST[av].fill}"><title>${ST[av].label} on average</title></circle>`);
+    y+=6;
+  }
+  o.push('</g>');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=o.join('');
+  svg.setAttribute('aria-label',`${k.name||'KPI'}: ${targetText(k)}. `+S.map(s=>{const st=stats(k,s);return st?`${s.name}: latest ${fmt(st.latest,k)}, average ${fmt(st.avg,k)}, ${st.hit} of ${st.n} on target`:`${s.name}: no data`}).join('; '));
+}
+
+function drawScore(){
+  const svg=$('score'),W=1664,LW=420,PX=1290,K=state.kpis,S=visScen(),RH=56,top=70;
+  const H=Math.max(200,top+RH*Math.max(K.length,1)+30,top+40+S.length*34+110);
+  const o=[`<rect width="${W}" height="${H}" fill="#F4F8F6"/><g font-family="${FONT}">`];
+  o.push(`<text x="28" y="44" font-size="26" font-weight="700" fill="#0E2A3B">Scenario scorecard</text>`);
+  const cw=S.length?(PX-30-LW)/S.length:0;
+  S.forEach((s,j)=>{const x=LW+j*cw;o.push(`<rect x="${x+8}" y="${top-26}" width="14" height="14" rx="3" fill="${HEX[s.colour]}"/><text x="${x+28}" y="${top-14}" font-size="17" font-weight="600" fill="#0E2A3B">${esc(trunc(s.name||'Scenario',Math.max(6,Math.floor(cw/10))))}</text>`)});
+  if(!K.length||!S.length)o.push(`<text x="28" y="${top+40}" font-size="20" fill="#41525E">${!S.length?'':''}</text>`);
+  const count=Object.fromEntries(S.map(s=>[s.id,{ok:0,watch:0,bad:0}]));
+  K.forEach((k,i)=>{
+    const y=top+i*RH;
+    o.push(`<rect x="28" y="${y+6}" width="6" height="${RH-12}" fill="${HEX[k.colour]}"/><text x="46" y="${y+27}" font-size="19" font-weight="600" fill="#0E2A3B">${esc(trunc(k.name||'Untitled KPI',30))}</text><text x="46" y="${y+48}" font-size="14" fill="#41525E">${esc(targetText(k))}</text>`);
+    S.forEach((s,j)=>{const x=LW+j*cw,st=stats(k,s);
+      if(!st){o.push(`<rect x="${x+6}" y="${y+6}" width="${cw-12}" height="${RH-12}" rx="8" fill="#FFFFFF" stroke="#D5E2DF"/><text x="${x+cw/2}" y="${y+34}" text-anchor="middle" font-size="16" fill="#41525E">no data</text>`);return}
+      const a=status(st.avg,k);count[s.id][a]++;
+      o.push(`<rect x="${x+6}" y="${y+6}" width="${cw-12}" height="${RH-12}" rx="8" fill="${ST[a].tint}"/><text x="${x+cw/2}" y="${y+27}" text-anchor="middle" font-size="18" font-weight="700" fill="#0E2A3B">${esc(fmt(st.avg,k))}</text><text x="${x+cw/2}" y="${y+46}" text-anchor="middle" font-size="13" fill="#41525E">avg · ${st.hit}/${st.n} hit</text>`)});
+  });
+  // right panel: legend and totals
+  o.push(`<rect x="${PX}" y="0" width="${W-PX}" height="${H}" fill="#E8EFED"/><line x1="${PX}" y1="0" x2="${PX}" y2="${H}" stroke="#D5E2DF" stroke-width="2"/>`);
+  let y=40;const px=PX+24;
+  o.push(`<text x="${px}" y="${y}" font-size="15" fill="#41525E" letter-spacing="1">KPIS ON TARGET (AVERAGE)</text>`);
+  for(const s of S){y+=34;const c=count[s.id];o.push(`<rect x="${px}" y="${y-14}" width="14" height="14" rx="3" fill="${HEX[s.colour]}"/><text x="${px+22}" y="${y}" font-size="17" font-weight="600" fill="#0E2A3B">${esc(trunc(s.name||'Scenario',16))}</text><text x="${W-24}" y="${y}" text-anchor="end" font-size="17" font-weight="700" fill="#0E2A3B">${c.ok} of ${K.length}</text>`)}
+  y+=44;
+  for(const z of ['ok','watch','bad']){o.push(`<rect x="${px}" y="${y-15}" width="24" height="18" rx="4" fill="${ST[z].tint}" stroke="${ST[z].fill}"/><text x="${px+34}" y="${y}" font-size="16" fill="#0E2A3B">${ST[z].label}</text>`);y+=28}
+  o.push('</g>');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=o.join('');
+}
+function drawAll(){state.kpis.forEach(drawKpi);drawScore()}
+
+/* ---------- setup tables ---------- */
+const colourSel=(cur,lab)=>`<span class="colsel"><span class="sw" style="background:${HEX[cur]}"></span><select data-f="colour" aria-label="${lab}">${PALETTE.map(([k,l])=>`<option value="${k}"${cur===k?' selected':''}>${l}</option>`).join('')}</select></span>`;
+const ctl=(i,len,what)=>`<td class="ctl"><button data-a="up" aria-label="Move ${what} ${i+1} up"${i?'':' disabled'}>↑</button> <button data-a="down" aria-label="Move ${what} ${i+1} down"${i<len-1?'':' disabled'}>↓</button> <button data-a="del" aria-label="Delete ${what} ${i+1}">Delete</button></td>`;
+function srows(){
+  const S=state.scen;
+  $('srows').innerHTML=S.length?S.map((s,i)=>`<tr data-i="${i}">
+<td class="name" data-l="Scenario name"><input data-f="name" value="${esc(s.name)}" placeholder="Scenario name" aria-label="Scenario ${i+1} name"></td>
+<td class="n" data-l="Performance %"><input data-f="perf" type="number" step="0.5" value="${s.perf}" aria-label="Scenario ${i+1} performance %"></td>
+<td class="n" data-l="Variability %"><input data-f="vol" type="number" min="0" step="0.5" value="${s.vol}" aria-label="Scenario ${i+1} variability %"></td>
+<td class="n" data-l="Trend %"><input data-f="trend" type="number" step="0.5" value="${s.trend}" aria-label="Scenario ${i+1} trend %"></td>
+<td class="s" data-l="Colour">${colourSel(s.colour,'Scenario '+(i+1)+' colour')}</td>${ctl(i,S.length,'scenario')}</tr>`).join(''):`<tr><td class="empty" colspan="6"></td></tr>`;
+  const v=$('view');
+  if(state.view!=='all'&&!S.some(s=>s.id===state.view))state.view='all';
+  v.innerHTML='<option value="all">All scenarios</option>'+S.map(s=>`<option value="${s.id}"${state.view===s.id?' selected':''}>${esc(s.name||'Scenario')} only</option>`).join('');
+}
+function krows(){
+  const K=state.kpis;
+  $('krows').innerHTML=K.length?K.map((k,i)=>`<tr data-i="${i}">
+<td class="name" data-l="KPI name"><input data-f="name" value="${esc(k.name)}" placeholder="KPI name" aria-label="KPI ${i+1} name" style="min-width:190px"></td>
+<td data-l="Unit"><input data-f="unit" value="${esc(k.unit)}" placeholder="%" aria-label="KPI ${i+1} unit" style="width:110px"></td>
+<td data-l="Goal"><select data-f="goal" aria-label="KPI ${i+1} goal" style="width:110px">${GOALS.map(([v,l])=>`<option value="${v}"${k.goal===v?' selected':''}>${l}</option>`).join('')}</select></td>
+<td class="n" data-l="Target"><input data-f="target" type="number" step="any" value="${k.target}" aria-label="KPI ${i+1} target"></td>
+<td class="n" data-l="Upper"><input data-f="high" type="number" step="any" value="${k.high}" aria-label="KPI ${i+1} upper value"${k.goal==='range'?'':' disabled title="Only used when the goal is Between"'}></td>
+<td class="n" data-l="Watch %"><input data-f="warn" type="number" min="0" step="0.5" value="${k.warn}" aria-label="KPI ${i+1} watch %"></td>
+<td class="n" data-l="Decimals" style="width:76px"><input data-f="dec" type="number" min="0" max="4" step="1" value="${k.dec}" aria-label="KPI ${i+1} decimals"></td>
+<td data-l="Chart"><select data-f="chart" aria-label="KPI ${i+1} chart type" style="width:90px"><option value="line"${k.chart==='line'?' selected':''}>Line</option><option value="bar"${k.chart==='bar'?' selected':''}>Bars</option></select></td>
+<td class="s" data-l="Colour">${colourSel(k.colour,'KPI '+(i+1)+' colour')}</td>
+<td class="notes" data-l="Notes"><input data-f="notes" value="${esc(k.notes)}" placeholder="How it is measured, why it matters" aria-label="KPI ${i+1} notes" style="min-width:200px"></td>${ctl(i,K.length,'KPI')}</tr>`).join(''):`<tr><td class="empty" colspan="11"></td></tr>`;
+}
+function grid(k){
+  const n=state.periods,S=state.scen;
+  if(!S.length)return '<p class="empty">Add a scenario to type in numbers.</p>';
+  return `<div class="grid"><table><thead><tr><th>Scenario</th>${Array.from({length:n},(_,i)=>`<th style="text-align:right">${esc(state.plabel||'Period')} ${i+1}</th>`).join('')}<th></th></tr></thead><tbody>`+
+  S.map(s=>{const d=series(k,s);return `<tr data-s="${s.id}"><td class="rl"><span class="sw" style="background:${HEX[s.colour]}"></span>${esc(s.name||'Scenario')}<small>${d.typed?'typed in':d.v.length?'generated':'empty'}</small></td>`+
+    Array.from({length:n},(_,i)=>`<td><input type="number" step="any" data-p="${i}" value="${d.v[i]??''}" aria-label="${esc(k.name)}, ${esc(s.name)}, ${esc(state.plabel)} ${i+1}"></td>`).join('')+
+    `<td class="ctl"><button data-a="genrow">Generate</button> <button data-a="clearrow">Clear</button></td></tr>`}).join('')+'</tbody></table></div>';
+}
+function charts(){
+  const openSet=new Set([...document.querySelectorAll('details.nums[open]')].map(d=>d.dataset.k));
+  $('charts').innerHTML=state.kpis.length?state.kpis.map(k=>`<div class="kcard" data-k="${k.id}">
+<div class="chartbox"><svg id="c-${k.id}" role="img"></svg></div>
+<div class="actions"><button data-a="copyone">Copy chart as image</button><button data-a="genkpi">Generate numbers for this KPI</button></div>
+<details class="nums" data-k="${k.id}"${openSet.has(k.id)?' open':''}><summary>Numbers for ${esc(k.name||'this KPI')} (type your own here)</summary>${grid(k)}</details></div>`).join(''):'<p class="hint"></p>';
+  drawAll();
+}
+function all(){srows();krows();$('periods').value=state.periods;$('plabel').value=state.plabel;charts()}
+
+const scenFields=new Set(['perf','vol','trend']),kNum=new Set(['target','high','warn','dec']);
+function tableInput(list,e,isK){
+  const f=e.target.dataset.f,tr=e.target.closest('tr');if(!f||!tr)return null;
+  const it=list[+tr.dataset.i];if(!it)return null;
+  if(isK?kNum.has(f):scenFields.has(f)){let v=numOr(e.target.value,it[f]);if(f==='dec')v=Math.max(0,Math.min(4,Math.round(v)));if(f==='warn'||f==='vol')v=Math.abs(v);it[f]=v}
+  else it[f]=e.target.value;
+  if(f==='colour')e.target.previousElementSibling.style.background=HEX[it.colour];
+  return {it,f};
+}
+$('srows').addEventListener('input',e=>{const r=tableInput(state.scen,e,false);if(!r)return;if(r.f==='name'||r.f==='colour'){srows();charts();focusBack(e)}else drawAll()});
+$('krows').addEventListener('input',e=>{const r=tableInput(state.kpis,e,true);if(!r)return;if(r.f==='goal'){if(r.it.goal==='range'&&!(r.it.high>r.it.target))r.it.high=+(r.it.target*1.1||1).toFixed(r.it.dec);krows();focusBack(e)}drawKpi(r.it);drawScore();
+  if(r.f==='name'){const s=document.querySelector(`details.nums[data-k="${r.it.id}"] summary`);if(s)s.textContent=`Numbers for ${r.it.name||'this KPI'} (type your own here)`}});
+function focusBack(e){const tr=e.target.closest('tr'),f=e.target.dataset.f,tb=e.currentTarget;const el=tb.querySelector(`tr[data-i="${tr.dataset.i}"] [data-f="${f}"]`);if(el){el.focus();if(el.setSelectionRange&&el.type==='text')el.setSelectionRange(el.value.length,el.value.length)}}
+function move(list,e,after){
+  const a=e.target.dataset.a,tr=e.target.closest('tr');if(!a||!tr)return;
+  const i=+tr.dataset.i;
+  if(a==='del'){const [gone]=list.splice(i,1);for(const kk of Object.keys(state.data))if(kk.split('|').includes(gone.id))delete state.data[kk]}
+  if(a==='up'&&i>0)[list[i-1],list[i]]=[list[i],list[i-1]];
+  if(a==='down'&&i<list.length-1)[list[i+1],list[i]]=[list[i],list[i+1]];
+  after();
+}
+$('srows').addEventListener('click',e=>move(state.scen,e,()=>{srows();charts()}));
+$('krows').addEventListener('click',e=>move(state.kpis,e,()=>{krows();charts()}));
+
+function addScen(p){const used=new Set(state.scen.map(x=>x.colour));const free=CYCLE.find(c=>!used.has(c))||CYCLE[state.scen.length%CYCLE.length];const s={id:uid(),name:'',perf:0,vol:3,trend:0,...p};if(!s.colour||used.has(s.colour))s.colour=free;state.scen.push(s);return s}
+function addKpi(p){const k={id:uid(),name:'',unit:'%',goal:'min',target:95,high:100,warn:3,dec:1,chart:'line',colour:CYCLE[(state.kpis.length+2)%CYCLE.length],notes:'',...p};state.kpis.push(k);return k}
+$('addscen').addEventListener('click',()=>{addScen({name:'Scenario '+(state.scen.length+1)});srows();charts();const r=document.querySelector(`#srows tr[data-i="${state.scen.length-1}"] [data-f="name"]`);r.focus();r.select()});
+$('addkpi').addEventListener('click',()=>{addKpi({});krows();charts();document.querySelector(`#krows tr[data-i="${state.kpis.length-1}"] [data-f="name"]`).focus()});
+const PRESETS={
+  target:[{name:'On target',perf:2,vol:2,trend:0,colour:'teal'},{name:'Off target',perf:-8,vol:4,trend:0,colour:'coral'}],
+  rush:[{name:'Normal',perf:1,vol:2,trend:0,colour:'blue'},{name:'Rush',perf:-5,vol:6,trend:-4,colour:'orange'}],
+  bew:[{name:'Best case',perf:4,vol:1.5,trend:2,colour:'green'},{name:'Expected',perf:0,vol:3,trend:0,colour:'blue'},{name:'Worst case',perf:-10,vol:6,trend:-5,colour:'red'}],
+  drift:[{name:'Steady',perf:1,vol:2,trend:0,colour:'teal'},{name:'Slow decline',perf:1,vol:2,trend:-12,colour:'purple'}]};
+$('preset').addEventListener('change',e=>{const p=PRESETS[e.target.value];e.target.value='';if(!p)return;p.forEach(addScen);srows();charts();msg(`Added ${p.length} scenarios`)});
+$('reset').addEventListener('click',()=>{
+  const b=$('reset');
+  if(b.dataset.armed){state=BLANK();delete b.dataset.armed;b.textContent='Clear all';all();msg('Cleared');return}
+  b.dataset.armed='1';b.textContent='Click again to clear';setTimeout(()=>{delete b.dataset.armed;b.textContent='Clear all'},3000);
+});
+$('gen').addEventListener('click',()=>{
+  if(!state.kpis.length||!state.scen.length){msg('Add at least one KPI and one scenario first');return}
+  const c=genAll($('overwrite').checked);charts();msg(c?`Generated ${c} set${c===1?'':'s'} of numbers`:'Nothing to generate: every set was typed in. Tick “Also replace numbers I typed”.');
+});
+$('view').addEventListener('change',e=>{state.view=e.target.value;drawAll()});
+$('periods').addEventListener('change',e=>{state.periods=Math.max(2,Math.min(60,Math.round(numOr(e.target.value,12))));e.target.value=state.periods;
+  for(const k of state.kpis)for(const s of state.scen){const d=series(k,s);if(!d.typed&&d.v.length&&d.v.length<state.periods)d.v=generate(k,s)}charts()});
+$('plabel').addEventListener('input',e=>{state.plabel=e.target.value;drawAll()});
+$('plabel').addEventListener('change',()=>charts());
+
+/* ---------- number grids ---------- */
+$('charts').addEventListener('input',e=>{
+  const p=e.target.dataset.p;if(p==null)return;
+  const k=state.kpis.find(x=>x.id===e.target.closest('.kcard').dataset.k),s=state.scen.find(x=>x.id===e.target.closest('tr').dataset.s);
+  const d=series(k,s);while(d.v.length<state.periods)d.v.push(null);
+  const v=e.target.value.trim();d.v[+p]=v===''?null:numOr(v,null);
+  if(!d.typed){d.typed=true;e.target.closest('tr').querySelector('small').textContent='typed in'}
+  drawKpi(k);drawScore();
+});
+$('charts').addEventListener('click',async e=>{
+  const a=e.target.dataset.a;if(!a)return;
+  const card=e.target.closest('.kcard'),k=state.kpis.find(x=>x.id===card.dataset.k);
+  if(a==='copyone'){await copySvgs([$('c-'+k.id)],'Chart copied. Paste it into a slide or document.');return}
+  if(a==='genkpi'){const force=$('overwrite').checked;let c=0;for(const s of state.scen){const d=series(k,s);if(d.typed&&!force)continue;d.v=generate(k,s);d.typed=false;c++}
+    charts();msg(c?`Generated numbers for ${k.name||'this KPI'}`:'Every scenario here was typed in. Tick “Also replace numbers I typed”, or use Generate on one row.');return}
+  const s=state.scen.find(x=>x.id===e.target.closest('tr').dataset.s),d=series(k,s);
+  if(a==='genrow'){d.v=generate(k,s);d.typed=false}
+  if(a==='clearrow'){d.v=[];d.typed=false}
+  charts();
+});
+
+/* ---------- copy as image ---------- */
+async function svgImage(s){
+  const vb=s.viewBox.baseVal,xml=new XMLSerializer().serializeToString(s).replace('<svg','<svg xmlns="http://www.w3.org/2000/svg" width="'+vb.width+'" height="'+vb.height+'"');
+  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);await img.decode();return {img,w:vb.width,h:vb.height};
+}
+async function copySvgs(list,ok){
+  try{
+    const parts=[];for(const s of list)parts.push(await svgImage(s));
+    const gap=24,W=Math.max(...parts.map(p=>p.w)),H=parts.reduce((a,p)=>a+p.h,0)+gap*(parts.length-1),sc=1.5;
+    const c=document.createElement('canvas');c.width=W*sc;c.height=H*sc;const g=c.getContext('2d');g.scale(sc,sc);
+    g.fillStyle='#FFFFFF';g.fillRect(0,0,W,H);let y=0;for(const p of parts){g.drawImage(p.img,0,y,p.w,p.h);y+=p.h+gap}
+    const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+    await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);msg(ok);
+  }catch(e){msg('Image copy was blocked here. Try a screenshot instead.')}
+}
+$('copyall').addEventListener('click',()=>{if(!state.kpis.length){msg('No charts yet');return}copySvgs(state.kpis.map(k=>$('c-'+k.id)),'All charts copied as one image.')});
+$('copyscore').addEventListener('click',()=>copySvgs([$('score')],'Scorecard copied.'));
+
+/* ---------- copy and paste a text list ---------- */
+function listText(){
+  const L=[`Periods | ${state.periods} | ${clean(state.plabel)}`,'Scenarios (name | performance % | variability % | trend % | colour)'];
+  for(const s of state.scen)L.push([clean(s.name),s.perf,s.vol,s.trend,s.colour].join(' | '));
+  L.push('KPIs (name | unit | goal | target | upper | watch % | decimals | chart | colour | notes)');
+  for(const k of state.kpis)L.push([clean(k.name),clean(k.unit),{min:'at least',max:'at most',range:'between'}[k.goal],k.target,k.high,k.warn,k.dec,k.chart,k.colour,clean(k.notes)].join(' | '));
+  L.push('Data (KPI | scenario | typed or generated | values, comma separated)');
+  for(const k of state.kpis)for(const s of state.scen){const d=series(k,s);if(!d.v.length)continue;L.push([clean(k.name),clean(s.name),d.typed?'typed':'generated',d.v.slice(0,state.periods).map(x=>x??'').join(', ')].join(' | '))}
+  return L.join('\n');
+}
+$('copytext').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(listText());msg('KPI list copied')}catch(e){msg('Copy was blocked by the browser')}});
+const colourKey=v=>{v=String(v||'').toLowerCase().replace(/\s+/g,'');return HEX[v]?v:(PALETTE.find(([,l])=>l.toLowerCase().replace(/\s+/g,'')===v)||[])[0]||null};
+function parseList(txt){
+  const st=BLANK();let sec=null,id=1;const mk=()=>'i'+(id++),rows=[];
+  for(const raw of txt.split(/\r?\n/)){
+    const line=raw.trim();if(!line)continue;
+    const p=line.split('|').map(x=>x.trim());
+    if(/^periods\b/i.test(p[0])&&p.length>=2){st.periods=Math.max(2,Math.min(60,Math.round(numOr(p[1],12))));if(p[2]!=null)st.plabel=p[2];continue}
+    if(/^scenarios\b/i.test(line)){sec='s';continue}
+    if(/^kpis\b/i.test(line)){sec='k';continue}
+    if(/^data\b/i.test(line)){sec='d';continue}
+    if(sec==='s'&&p.length>=4)st.scen.push({id:mk(),name:p[0],perf:numOr(p[1],0),vol:Math.abs(numOr(p[2],3)),trend:numOr(p[3],0),colour:colourKey(p[4])||CYCLE[st.scen.length%CYCLE.length]});
+    else if(sec==='k'&&p.length>=4){const g=(p[2]||'').toLowerCase();
+      st.kpis.push({id:mk(),name:p[0],unit:p[1]||'',goal:g.startsWith('bet')||g==='range'?'range':g.includes('most')||g==='max'?'max':'min',target:numOr(p[3],0),high:numOr(p[4],numOr(p[3],0)),warn:Math.abs(numOr(p[5],3)),dec:Math.max(0,Math.min(4,Math.round(numOr(p[6],1)))),chart:/^bar/i.test(p[7]||'')?'bar':'line',colour:colourKey(p[8])||CYCLE[(st.kpis.length+2)%CYCLE.length],notes:p.slice(9).join(' / ')})}
+    else if(sec==='d'&&p.length>=4)rows.push(p);
+  }
+  for(const p of rows){const k=st.kpis.find(x=>x.name===p[0]),s=st.scen.find(x=>x.name===p[1]);if(!k||!s)continue;
+    st.data[k.id+'|'+s.id]={typed:/^typed/i.test(p[2]),v:p[3].split(',').map(x=>x.trim()===''?null:numOr(x,null))}}
+  return {st,next:id};
+}
+const showPaste=on=>{$('pastebox').hidden=!on;$('pastetoggle').setAttribute('aria-expanded',on);if(on)$('pastetext').focus()};
+$('pastetoggle').addEventListener('click',()=>showPaste($('pastebox').hidden));
+$('pastecancel').addEventListener('click',()=>{$('pastetext').value='';showPaste(false)});
+$('pasteload').addEventListener('click',()=>{
+  const {st,next}=parseList($('pastetext').value);
+  if(!st.kpis.length&&!st.scen.length){msg('Nothing found. Paste a list made with “Copy KPI list”.');return}
+  state=st;nextId=next;$('pastetext').value='';showPaste(false);all();
+  msg(`Loaded ${st.kpis.length} KPI${st.kpis.length===1?'':'s'} and ${st.scen.length} scenario${st.scen.length===1?'':'s'}`);
+});
+all();
+}
+</script>
+</body>
+</html>

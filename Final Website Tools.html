@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tool Homescreen</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* Tools' dark theme: navy ground, lighter blue cards, blue accent. Works offline (fonts fall back to Arial). */
+:root{color-scheme:dark;--bg:#0B1F2C;--card:#12303F;--ink:#EAF2EF;--body:#BFD8D5;--blue:#61a1f5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,Arial,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
+.sheet{padding:0}
+h1{font:700 clamp(28px,4vw,40px)/1.05 'Space Grotesk',Arial,sans-serif;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--body);margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(14px,2vw,22px)}
+@media(max-width:640px){.grid{grid-template-columns:1fr}}
+a.tile{aspect-ratio:1/1;display:flex;flex-direction:column;justify-content:space-between;gap:14px;padding:clamp(18px,2.5vw,28px);background:var(--card);border:1px solid var(--line);border-radius:14px;color:var(--ink);text-decoration:none;transition:transform .15s,box-shadow .15s,border-color .15s}
+@media(max-width:640px){a.tile{aspect-ratio:auto;min-height:200px}}
+
+a.tile:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.tag{font:600 13px Inter,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--blue)}
+h2{font:700 clamp(20px,2.4vw,26px)/1.15 'Space Grotesk',Arial,sans-serif;margin:6px 0 10px;text-wrap:balance}
+p.what{color:var(--body);margin:0}
+.open{font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px}
+.open::after{content:"\2192";color:var(--blue);font-size:20px}
+@media(prefers-reduced-motion:reduce){a.tile{transition:none}a.tile:hover{transform:none}}
+</style>
+</head>
+<body>
+<main>
+<div class="sheet">
+<h1>Final Tools</h1>
+<p class="sub">Copy and pasting WIP's will save an eternity of pain</p>
+<nav class="grid" aria-label="Tools">
+<a class="tile" href="The%20Absolute%20Best%20Gantt%20Chart%20Editor%20To%20Date%20(Maybe%20Not).html">
+<div><span class="tag"></span><h2>Gantt Chart Editor</h2>
+<p class="what"></p></div>
+<span class="open">open sesame</span></a>
+<a class="tile" href="The%20Absolute%20Worst%20Block%20Diagram%20Editor%20To%20Date%20(Maybe%20Not).html">
+<div><span class="tag"></span><h2>Block Diagram Editor</h2>
+<p class="what"></p></div>
+<span class="open">open sesame</span></a>
+<a class="tile" href="IDEF0%20Could%20Possible%20Be%20Created%20Here...%20Who%20Knows.html">
+<div><span class="tag"></span><h2>IDEF0 Model Creator</h2>
+<p class="what"></p></div>
+<span class="open">open sesame</span></a>
+<a class="tile" href="A%20More%20Than%20Average%20KPI%20Simulator.html">
+<div><span class="tag"></span><h2>KPI Simulator</h2>
+<p class="what"></p></div>
+<span class="open">open sesame</span></a>
+</nav>
+</div>
+</main>
+</body>
+</html>
